@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Heroes Tactics - Duel en ligne</title>
+  <style>
+    :root {
+      --bg: #12151e;
+      --panel: #1b202e;
+      --border: #2e364f;
+      --gold: #f5b942;
+      --blue: #3b82f6;
+      --red: #ef4444;
+      --green: #22c55e;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    h1 {
+      color: var(--gold);
+      font-size: 1.8rem;
+      margin-bottom: 16px;
+      text-shadow: 0 2px 10px rgba(245, 185, 66, 0.25);
+      letter-spacing: 0.5px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      width: 100%;
+      max-width: 760px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    }
+
+    /* Lobby */
+    #lobby {
+      max-width: 420px;
+      text-align: center;
+    }
+    .lobby-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    input {
+      background: #0f121a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 1.1rem;
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+    }
+    button {
+      background: var(--gold);
+      color: #111;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    button:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.secondary { background: #2c344a; color: var(--text); }
+    button.danger { background: var(--red); color: #fff; }
+    button.spell-active { background: #f97316; color: #fff; box-shadow: 0 0 12px #f97316; }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin: 8px 0;
+    }
+    .divider::before, .divider::after {
+      content: ""; flex: 1; height: 1px; background: var(--border);
+    }
+
+    /* Game UI */
+    #game-screen { display: none; }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .badge {
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      background: #0f121a;
+      border: 1px solid var(--border);
+    }
+    .turn-banner {
+      font-weight: 700;
+      font-size: 1.05rem;
+      padding: 6px 14px;
+      border-radius: 8px;
+    }
+    .turn-mine { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; }
+    .turn-enemy { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid #ef4444; }
+
+    /* Grid */
+    .board-wrapper {
+      display: flex;
+      justify-content: center;
+      overflow-x: auto;
+      margin-bottom: 14px;
+    }
+    #board {
+      display: grid;
+      grid-template-columns: repeat(8, 72px);
+      grid-template-rows: repeat(6, 72px);
+      gap: 4px;
+      background: #0d1017;
+      padding: 8px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+    }
+    .cell {
+      width: 72px;
+      height: 72px;
+      background: #1e2536;
+      border-radius: 6px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.12s, box-shadow 0.12s;
+    }
+    .cell:hover { background: #283147; }
+    .cell.obstacle {
+      background: #0f131c;
+      cursor: default;
+      font-size: 1.6rem;
+    }
+    .cell.move-valid {
+      background: rgba(34, 197, 94, 0.22);
+      box-shadow: inset 0 0 0 2px #22c55e;
+    }
+    .cell.attack-valid {
+      background: rgba(239, 68, 68, 0.28);
+      box-shadow: inset 0 0 0 2px #ef4444;
+    }
+    .cell.spell-valid {
+      background: rgba(249, 115, 22, 0.3);
+      box-shadow: inset 0 0 0 2px #f97316;
+    }
+    .cell.active-unit {
+      box-shadow: inset 0 0 0 3px var(--gold);
+      background: rgba(245, 185, 66, 0.18);
+    }
+
+    .unit-icon { font-size: 1.85rem; line-height: 1; }
+    .unit-team {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .team-1 { background: var(--blue); box-shadow: 0 0 6px var(--blue); }
+    .team-2 { background: var(--red); box-shadow: 0 0 6px var(--red); }
+
+    .hp-bar {
+      width: 54px;
+      height: 6px;
+      background: #090b10;
+      border-radius: 3px;
+      margin-top: 5px;
+      overflow: hidden;
+    }
+    .hp-fill {
+      height: 100%;
+      background: var(--green);
+      transition: width 0.2s;
+    }
+    .hp-text {
+      font-size: 0.68rem;
+      color: #cbd5e1;
+      margin-top: 1px;
+      font-weight: 600;
+    }
+
+    /* Controls & Info */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #131722;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .unit-details { font-size: 0.9rem; line-height: 1.4; }
+    .unit-details strong { color: var(--gold); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    #log {
+      margin-top: 12px;
+      background: #0d1017;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      height: 88px;
+      overflow-y: auto;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    #log div { margin-bottom: 4px; }
+    #log div:first-child { color: var(--text); font-weight: 600; }
+
+    @media (max-width: 640px) {
+      #board {
+        grid-template-columns: repeat(8, 42px);
+        grid-template-rows: repeat(6, 42px);
+        gap: 2px;
+        padding: 4px;
+      }
+      .cell { width: 42px; height: 42px; }
+      .unit-icon { font-size: 1.25rem; }
+      .hp-bar { width: 34px; height: 4px; margin-top: 2px; }
+      .hp-text { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>⚔️ Heroes Tactics</h1>
+
+  <!-- ÉCRAN D'ACCUEIL / SALON -->
+  <div id="lobby" class="card">
+    <p style="color: var(--muted); font-size: 0.95rem;">
+      Affronte un ami au tour par tour sur grille. Crée une partie et partage le code à 4 lettres.
+    </p>
+    <div class="lobby-group">
+      <button id="btn-create">Créer un nouveau salon</button>
+      <div class="divider">OU REJOINDRE</div>
+      <input type="text" id="input-code" maxlength="4" placeholder="CODE (EX: ABCD)" />
+      <button id="btn-join" class="secondary">Rejoindre le salon</button>
+      <p id="lobby-status" style="color: var(--gold); font-size: 0.9rem; min-height: 20px;"></p>
+    </div>
+  </div>
+
+  <!-- ÉCRAN DE JEU -->
+  <div id="game-screen" class="card">
+    <div class="top-bar">
+      <div>
+        <span class="badge">Salon : <strong id="display-code" style="color: var(--gold); letter-spacing: 2px;">----</strong></span>
+        <span class="badge" id="display-team">Équipe : -</span>
+      </div>
+      <div id="turn-banner" class="turn-banner">En attente de l'adversaire...</div>
+    </div>
+
+    <div class="board-wrapper">
+      <div id="board"></div>
+    </div>
+
+    <div class="controls">
+      <div class="unit-details" id="unit-info">
+        Sélectionne ou survole une unité pour voir ses statistiques.
+      </div>
+      <div class="actions">
+        <button id="btn-spell" class="secondary" style="display: none;">🔥 Boule de feu (Zone 3×3)</button>
+        <button id="btn-wait" class="secondary">⏳ Passer le tour de l'unité</button>
+      </div>
+    </div>
+
+    <div id="log"></div>
+  </div>
+
+  <!-- FIREBASE SDK (Modular v10 via CDN) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getDatabase, ref, set, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // =========================================================================
+    // 1. COLLE ICI TA CONFIGURATION FIREBASE (Console Firebase > Paramètres)
+    // =========================================================================
+    const firebaseConfig = {
+  apiKey: "AIzaSyDJ1YT__fuG1E9LyBomVRYthJL2C4c-KlY",
+  authDomain: "heros-e159f.firebaseapp.com",
+  databaseURL: "https://heros-e159f-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "heros-e159f",
+  storageBucket: "heros-e159f.firebasestorage.app",
+  messagingSenderId: "434366281746",
+  appId: "1:434366281746:web:6227cb0e0fa1192f20c0cb",
+  measurementId: "G-HJZ16TWXKW"
+};
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    // =========================================================================
+    // 2. DÉFINITION DES UNITÉS & CONSTANTES
+    // =========================================================================
+    const COLS = 8;
+    const ROWS = 6;
+
+    const UNIT_TYPES = {
+      warrior: {
+        name: "Chevalier",
+        icon: "🛡️",
+        maxHp: 110,
+        atk: 32,
+        move: 3,
+        range: 1,
+        init: 6,
+        desc: "Solide au corps-à-corps. Riposte automatiquement quand on l'attaque."
+      },
+      archer: {
+        name: "Archer",
+        icon: "🏹",
+        maxHp: 65,
+        atk: 26,
+        move: 3,
+        range: 6,
+        init: 8,
+        desc: "Tire à distance. Dégâts réduits de 50 % si un ennemi est adjacent."
+      },
+      mage: {
+        name: "Mage",
+        icon: "🧙",
+        maxHp: 55,
+        atk: 22,
+        move: 2,
+        range: 5,
+        init: 7,
+        desc: "Tir magique + 1 sort 'Boule de feu' (dégâts de zone 3×3) par partie."
+      }
+    };
+
+    // État local du client
+    let myUid = null;
+    let roomCode = null;
+    let myTeam = null; // 1 (Bleu) ou 2 (Rouge)
+    let gameState = null;
+    let hasMovedThisTurn = false;
+    let spellMode = false;
+
+    // Éléments DOM
+    const lobbyEl = document.getElementById("lobby");
+    const gameScreenEl = document.getElementById("game-screen");
+    const statusEl = document.getElementById("lobby-status");
+    const boardEl = document.getElementById("board");
+    const turnBannerEl = document.getElementById("turn-banner");
+    const unitInfoEl = document.getElementById("unit-info");
+    const btnSpell = document.getElementById("btn-spell");
+    const btnWait = document.getElementById("btn-wait");
+    const logEl = document.getElementById("log");
+
+    // Connexion anonyme automatique
+    signInAnonymously(auth)
+      .then((cred) => { myUid = cred.user.uid; })
+      .catch((err) => { statusEl.textContent = "Erreur Firebase : vérifie ta config."; console.error(err); });
+
+    // =========================================================================
+    // 3. GESTION DES SALONS (CRÉER / REJOINDRE)
+    // =========================================================================
+    function generateCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+      let code = "";
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function createInitialState(p1Uid) {
+      // Obstacles symétriques sur les colonnes centrales (2 à 5)
+      const obstacles = [];
+      const candidates = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 2; c <= 5; c++) candidates.push({ x: c, y: r });
+      }
+      candidates.sort(() => Math.random() - 0.5);
+      for (let i = 0; i < 5; i++) obstacles.push(candidates[i]);
+
+      const makeUnit = (id, team, type, x, y) => ({
+        id, team, type, x, y,
+        hp: UNIT_TYPES[type].maxHp,
+        maxHp: UNIT_TYPES[type].maxHp,
+        init: UNIT_TYPES[type].init,
+        acted: false,
+        spellUsed: false
+      });
+
+      const units = {
+        p1_w1: makeUnit("p1_w1", 1, "warrior", 1, 1),
+        p1_w2: makeUnit("p1_w2", 1, "warrior", 1, 4),
+        p1_a1: makeUnit("p1_a1", 1, "archer", 0, 1),
+        p1_m1: makeUnit("p1_m1", 1, "mage", 0, 4),
+
+        p2_w1: makeUnit("p2_w1", 2, "warrior", 6, 1),
+        p2_w2: makeUnit("p2_w2", 2, "warrior", 6, 4),
+        p2_a1: makeUnit("p2_a1", 2, "archer", 7, 1),
+        p2_m1: makeUnit("p2_m1", 2, "mage", 7, 4)
+      };
+
+      const activeId = computeNextActiveUnit(units);
+
+      return {
+        status: "waiting",
+        p1: p1Uid,
+        p2: null,
+        obstacles,
+        units,
+        activeUnitId: activeId,
+        winner: null,
+        logs: ["Salon créé. En attente du Joueur 2..."]
+      };
+    }
+
+    document.getElementById("btn-create").addEventListener("click", async () => {
+      if (!myUid) return;
+      statusEl.textContent = "Création du salon...";
+      const code = generateCode();
+      const initialState = createInitialState(myUid);
+
+      await set(ref(db, `rooms/${code}`), initialState);
+      enterRoom(code, 1);
+    });
+
+    document.getElementById("btn-join").addEventListener("click", async () => {
+      if (!myUid) return;
+      const code = document.getElementById("input-code").value.trim().toUpperCase();
+      if (code.length !== 4) {
+        statusEl.textContent = "Entre un code à 4 lettres.";
+        return;
+      }
+
+      const roomRef = ref(db, `rooms/${code}`);
+      const snap = await get(roomRef);
+      if (!snap.exists()) {
+        statusEl.textContent = "Salon introuvable.";
+        return;
+      }
+
+      const data = snap.val();
+      if (data.p1 === myUid) {
+        enterRoom(code, 1);
+        return;
+      }
+      if (data.p2 && data.p2 !== myUid) {
+        statusEl.textContent = "Ce salon est déjà complet.";
+        return;
+      }
+
+      await update(roomRef, {
+        p2: myUid,
+        status: "playing",
+        logs: ["Le Joueur 2 a rejoint la bataille ! À vous de jouer.", ...(data.logs || [])]
+      });
+      enterRoom(code, 2);
+    });
+
+    function enterRoom(code, team) {
+      roomCode = code;
+      myTeam = team;
+      lobbyEl.style.display = "none";
+      gameScreenEl.style.display = "block";
+      document.getElementById("display-code").textContent = code;
+      const teamBadge = document.getElementById("display-team");
+      teamBadge.textContent = team === 1 ? "Équipe : Bleu (J1)" : "Équipe : Rouge (J2)";
+      teamBadge.style.color = team === 1 ? "#60a5fa" : "#f87171";
+
+      let previousActiveId = null;
+
+      onValue(ref(db, `rooms/${roomCode}`), (snapshot) => {
+        if (!snapshot.exists()) return;
+        gameState = snapshot.val();
+
+        // Réinitialise l'état de déplacement local quand l'unité active change
+        if (gameState.activeUnitId !== previousActiveId) {
+          previousActiveId = gameState.activeUnitId;
+          hasMovedThisTurn = false;
+          spellMode = false;
+        }
+        render();
+      });
+    }
+
+    // =========================================================================
+    // 4. LOGIQUE TACTIQUE (DÉPLACEMENT, COMBAT, INITIATIVE)
+    // =========================================================================
+    function computeNextActiveUnit(unitsObj) {
+      const alive = Object.values(unitsObj).filter((u) => u.hp > 0);
+      if (alive.length === 0) return null;
+
+      let ready = alive.filter((u) => !u.acted);
+      if (ready.length === 0) {
+        // Nouveau round : tout le monde redevient prêt
+        alive.forEach((u) => { u.acted = false; });
+        ready = alive;
+      }
+      // Trie par initiative décroissante, puis équipe 1 avant équipe 2
+      ready.sort((a, b) => (b.init - a.init) || (a.team - b.team));
+      return ready[0].id;
+    }
+
+    function isObstacle(x, y) {
+      return (gameState.obstacles || []).some((o) => o.x === x && o.y === y);
+    }
+
+    function getUnitAt(x, y) {
+      return Object.values(gameState.units || {}).find((u) => u.hp > 0 && u.x === x && u.y === y);
+    }
+
+    // Calcul des cases accessibles par parcours en largeur (BFS)
+    function getReachableCells(unit) {
+      if (!unit || hasMovedThisTurn) return new Set();
+      const maxSteps = UNIT_TYPES[unit.type].move;
+      const visited = new Set([`${unit.x},${unit.y}`]);
+      const reachable = new Set();
+      const queue = [{ x: unit.x, y: unit.y, dist: 0 }];
+
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        if (curr.dist >= maxSteps) continue;
+
+        const dirs = [[1,0], [-1,0], [0,1], [0,-1]];
+        for (const [dx, dy] of dirs) {
+          const nx = curr.x + dx;
+          const ny = curr.y + dy;
+          const key = `${nx},${ny}`;
+          if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+          if (visited.has(key)) continue;
+          if (isObstacle(nx, ny) || getUnitAt(nx, ny)) continue;
+
+          visited.add(key);
+          reachable.add(key);
+          queue.push({ x: nx, y: ny, dist: curr.dist + 1 });
+        }
+      }
+      return reachable;
+    }
+
+    function distance(x1, y1, x2, y2) {
+      // Distance de Chebyshev (diagonales autorisées pour les attaques/tirs)
+      return Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2));
+    }
+
+    function hasAdjacentEnemy(unit) {
+      return Object.values(gameState.units).some(
+        (u) => u.hp > 0 && u.team !== unit.team && distance(unit.x, unit.y, u.x, u.y) === 1
+      );
+    }
+
+    function getAttackableUnits(unit) {
+      if (!unit) return new Set();
+      const stats = UNIT_TYPES[unit.type];
+      const targets = new Set();
+
+      Object.values(gameState.units).forEach((target) => {
+        if (target.hp <= 0 || target.team === unit.team) return;
+        const d = distance(unit.x, unit.y, target.x, target.y);
+        if (d <= stats.range) {
+          targets.add(`${target.x},${target.y}`);
+        }
+      });
+      return targets;
+    }
+
+    // =========================================================================
+    // 5. ACTIONS DU JOUEUR & SYNCHRONISATION FIREBASE
+    // =========================================================================
+    async function handleCellClick(x, y) {
+      if (!gameState || gameState.status !== "playing") return;
+      const activeUnit = gameState.units[gameState.activeUnitId];
+      if (!activeUnit || activeUnit.team !== myTeam) return;
+
+      const clickedUnit = getUnitAt(x, y);
+      if (clickedUnit) showUnitDetails(clickedUnit);
+
+      // Mode Sort : Boule de feu du Mage (zone 3x3 autour de la case cliquée)
+      if (spellMode && activeUnit.type === "mage" && !activeUnit.spellUsed) {
+        if (distance(activeUnit.x, activeUnit.y, x, y) <= 5) {
+          await castFireball(activeUnit, x, y);
+        }
+        return;
+      }
+
+      // Attaque d'un ennemi à portée
+      const attackable = getAttackableUnits(activeUnit);
+      if (attackable.has(`${x},${y}`) && clickedUnit) {
+        await performAttack(activeUnit, clickedUnit);
+        return;
+      }
+
+      // Déplacement sur une case libre accessible
+      const reachable = getReachableCells(activeUnit);
+      if (reachable.has(`${x},${y}`)) {
+        const updatedUnits = structuredClone(gameState.units);
+        updatedUnits[activeUnit.id].x = x;
+        updatedUnits[activeUnit.id].y = y;
+        hasMovedThisTurn = true;
+
+        const newLogs = [
+          `J${myTeam} déplace ${UNIT_TYPES[activeUnit.type].name} en (${x + 1}, ${y + 1}).`,
+          ...(gameState.logs || []).slice(0, 14)
+        ];
+
+        await update(ref(db, `rooms/${roomCode}`), {
+          units: updatedUnits,
+          logs: newLogs
+        });
+      }
+    }
+
+    async function performAttack(attacker, defender) {
+      const updatedUnits = structuredClone(gameState.units);
+      const atkObj = updatedUnits[attacker.id];
+      const defObj = updatedUnits[defender.id];
+
+      const atkStats = UNIT_TYPES[atkObj.type];
+      const dist = distance(atkObj.x, atkObj.y, defObj.x, defObj.y);
+
+      // Calcul des dégâts avec variation légère (+/- 15%)
+      let dmg = Math.round(atkStats.atk * (0.85 + Math.random() * 0.3));
+      let note = "";
+
+      // Pénalité d'archer bloqué au corps-à-corps
+      if (atkObj.type === "archer" && hasAdjacentEnemy(atkObj)) {
+        dmg = Math.round(dmg * 0.5);
+        note = " (bloqué au contact : -50 %)";
+      }
+
+      defObj.hp = Math.max(0, defObj.hp - dmg);
+      const logs = [`⚔️ ${atkStats.name} (J${atkObj.team}) inflige ${dmg} dégâts à ${UNIT_TYPES[defObj.type].name}${note}.`];
+
+      // Riposte au corps-à-corps (distance 1) si le défenseur survit
+      if (dist === 1 && defObj.hp > 0 && UNIT_TYPES[defObj.type].range === 1) {
+        const riposteDmg = Math.round(UNIT_TYPES[defObj.type].atk * 0.65);
+        atkObj.hp = Math.max(0, atkObj.hp - riposteDmg);
+        logs.unshift(`🛡️ Riposte ! ${UNIT_TYPES[defObj.type].name} rend ${riposteDmg} dégâts.`);
+      }
+
+      atkObj.acted = true;
+      await finalizeTurn(updatedUnits, logs);
+    }
+
+    async function castFireball(mage, targetX, targetY) {
+      const updatedUnits = structuredClone(gameState.units);
+      const mageObj = updatedUnits[mage.id];
+      mageObj.spellUsed = true;
+      mageObj.acted = true;
+      spellMode = false;
+
+      let hitCount = 0;
+      Object.values(updatedUnits).forEach((u) => {
+        if (u.hp > 0 && Math.abs(u.x - targetX) <= 1 && Math.abs(u.y - targetY) <= 1) {
+          u.hp = Math.max(0, u.hp - 28);
+          hitCount++;
+        }
+      });
+
+      const logs = [`🔥 Boule de feu lancée par le Mage (J${mageObj.team}) ! ${hitCount} unité(s) touchée(s) pour 28 dégâts.`];
+      await finalizeTurn(updatedUnits, logs);
+    }
+
+    btnWait.addEventListener("click", async () => {
+      if (!gameState || gameState.status !== "playing") return;
+      const activeUnit = gameState.units[gameState.activeUnitId];
+      if (!activeUnit || activeUnit.team !== myTeam) return;
+
+      const updatedUnits = structuredClone(gameState.units);
+      updatedUnits[activeUnit.id].acted = true;
+      await finalizeTurn(updatedUnits, [`⏳ ${UNIT_TYPES[activeUnit.type].name} (J${myTeam}) termine son tour.`]);
+    });
+
+    btnSpell.addEventListener("click", () => {
+      spellMode = !spellMode;
+      render();
+    });
+
+    async function finalizeTurn(updatedUnits, newMessages) {
+      const p1Alive = Object.values(updatedUnits).some((u) => u.team === 1 && u.hp > 0);
+      const p2Alive = Object.values(updatedUnits).some((u) => u.team === 2 && u.hp > 0);
+
+      let status = "playing";
+      let winner = null;
+      let nextActive = null;
+
+      if (!p1Alive || !p2Alive) {
+        status = "finished";
+        winner = p1Alive ? 1 : 2;
+        newMessages.unshift(`🏆 VICTOIRE DU JOUEUR ${winner} !`);
+      } else {
+        nextActive = computeNextActiveUnit(updatedUnits);
+      }
+
+      const mergedLogs = [...newMessages, ...(gameState.logs || [])].slice(0, 15);
+
+      await update(ref(db, `rooms/${roomCode}`), {
+        units: updatedUnits,
+        activeUnitId: nextActive,
+        status,
+        winner,
+        logs: mergedLogs
+      });
+    }
+
+    // =========================================================================
+    // 6. RENDU GRAPHIQUE DU PLATEAU
+    // =========================================================================
+    function showUnitDetails(unit) {
+      const s = UNIT_TYPES[unit.type];
+      unitInfoEl.innerHTML = `
+        <strong>${s.icon} ${s.name} (J${unit.team})</strong> — PV : ${unit.hp}/${unit.maxHp} | ATQ : ${s.atk} | MVT : ${s.move} | Portée : ${s.range}<br>
+        <span style="color: var(--muted); font-size: 0.82rem;">${s.desc}</span>
+      `;
+    }
+
+    function render() {
+      if (!gameState) return;
+
+      const activeUnit = gameState.activeUnitId ? gameState.units[gameState.activeUnitId] : null;
+      const isMyTurn = gameState.status === "playing" && activeUnit && activeUnit.team === myTeam;
+
+      // Bandeau de statut / tour
+      if (gameState.status === "waiting") {
+        turnBannerEl.textContent = "En attente du Joueur 2...";
+        turnBannerEl.className = "turn-banner";
+      } else if (gameState.status === "finished") {
+        const won = gameState.winner === myTeam;
+        turnBannerEl.textContent = won ? "🏆 Victoire !" : "💀 Défaite...";
+        turnBannerEl.className = `turn-banner ${won ? "turn-mine" : "turn-enemy"}`;
+      } else if (isMyTurn) {
+        turnBannerEl.textContent = `À TON TOUR : ${UNIT_TYPES[activeUnit.type].name}`;
+        turnBannerEl.className = "turn-banner turn-mine";
+      } else {
+        turnBannerEl.textContent = `Tour adverse (${UNIT_TYPES[activeUnit.type].name})...`;
+        turnBannerEl.className = "turn-banner turn-enemy";
+      }
+
+      // Boutons d'action
+      btnWait.disabled = !isMyTurn;
+      if (isMyTurn && activeUnit.type === "mage" && !activeUnit.spellUsed) {
+        btnSpell.style.display = "inline-block";
+        btnSpell.className = spellMode ? "spell-active" : "secondary";
+        btnSpell.textContent = spellMode ? "❌ Annuler Boule de feu" : "🔥 Boule de feu (3×3)";
+      } else {
+        btnSpell.style.display = "none";
+      }
+
+      if (activeUnit) showUnitDetails(activeUnit);
+
+      // Cases surlignées pour le joueur actif
+      const reachable = isMyTurn && !spellMode ? getReachableCells(activeUnit) : new Set();
+      const attackable = isMyTurn && !spellMode ? getAttackableUnits(activeUnit) : new Set();
+
+      boardEl.innerHTML = "";
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          const key = `${x},${y}`;
+
+          if (isObstacle(x, y)) {
+            cell.classList.add("obstacle");
+            cell.textContent = "🪨";
+          } else {
+            if (activeUnit && activeUnit.x === x && activeUnit.y === y) {
+              cell.classList.add("active-unit");
+            }
+            if (reachable.has(key)) cell.classList.add("move-valid");
+            if (attackable.has(key)) cell.classList.add("attack-valid");
+            if (isMyTurn && spellMode && distance(activeUnit.x, activeUnit.y, x, y) <= 5) {
+              cell.classList.add("spell-valid");
+            }
+
+            const unit = getUnitAt(x, y);
+            if (unit) {
+              const pct = Math.max(0, Math.round((unit.hp / unit.maxHp) * 100));
+              cell.innerHTML = `
+                <span class="unit-team team-${unit.team}"></span>
+                <div class="unit-icon">${UNIT_TYPES[unit.type].icon}</div>
+                <div class="hp-bar"><div class="hp-fill" style="width:${pct}%"></div></div>
+                <div class="hp-text">${unit.hp}</div>
+              `;
+            }
+
+            cell.addEventListener("click", () => handleCellClick(x, y));
+          }
+          boardEl.appendChild(cell);
+        }
+      }
+
+      // Journal de combat
+      logEl.innerHTML = (gameState.logs || []).map((msg) => `<div>${msg}</div>`).join("");
+    }
+  </script>
+</body>
+</html>
