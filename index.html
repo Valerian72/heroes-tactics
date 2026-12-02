@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Heroes Tactics v1.2 - Duel Tactique</title>
+  <title>Heroes Tactics v1.3 - Duel Tactique</title>
   <style>
     :root {
       --bg: #12151e;
@@ -65,6 +65,7 @@
     .header-actions {
       display: flex;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .card {
@@ -86,9 +87,10 @@
       font-weight: 700;
       font-size: 0.92rem;
       cursor: pointer;
-      transition: transform 0.1s, opacity 0.15s;
+      transition: transform 0.12s, opacity 0.15s, background 0.15s;
     }
     button:hover:not(:disabled) { opacity: 0.92; transform: translateY(-1px); }
+    button:active:not(:disabled) { transform: scale(0.97); }
     button:disabled { opacity: 0.4; cursor: not-allowed; }
     button.secondary { background: #2c344a; color: var(--text); }
     button.danger { background: var(--red); color: #fff; }
@@ -239,12 +241,14 @@
     }
     .init-chip.done { opacity: 0.45; }
 
-    /* Plateau 8x6 */
+    /* Plateau 8x6 + Mode À plat / En relief */
     .board-wrapper {
       display: flex;
       justify-content: center;
       overflow-x: auto;
       margin-bottom: 12px;
+      padding: 10px 4px;
+      perspective: 900px;
       position: relative;
     }
     #board {
@@ -257,7 +261,31 @@
       border-radius: 10px;
       border: 2px solid var(--border);
       position: relative;
+      transition: transform 0.35s ease, box-shadow 0.35s ease;
     }
+
+    /* Mode En relief */
+    body.relief-mode #board {
+      transform: rotateX(24deg) translateY(-4px);
+      box-shadow: 0 24px 36px rgba(0, 0, 0, 0.65), 0 6px 0 #07090e;
+      border-color: #3b4666;
+    }
+    body.relief-mode .cell {
+      box-shadow: 0 4px 0 #111622, 0 6px 10px rgba(0, 0, 0, 0.35);
+      transform: translateY(-2px);
+    }
+    body.relief-mode .cell.obstacle {
+      box-shadow: 0 6px 0 #07090e, 0 8px 12px rgba(0, 0, 0, 0.5);
+      transform: translateY(-4px);
+    }
+    body.relief-mode .cell:hover {
+      transform: translateY(-5px);
+    }
+    body.relief-mode .unit-icon {
+      transform: rotateX(-16deg) scale(1.08);
+      filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.65));
+    }
+
     .cell {
       width: 72px;
       height: 72px;
@@ -270,7 +298,7 @@
       justify-content: center;
       cursor: pointer;
       user-select: none;
-      transition: background 0.12s, box-shadow 0.12s, transform 0.12s;
+      transition: background 0.14s, box-shadow 0.14s, transform 0.14s;
     }
     .cell:hover { background: #283147; }
     .cell.obstacle {
@@ -291,7 +319,7 @@
       bottom: 2px;
       right: 3px;
       font-size: 0.78rem;
-      opacity: 0.8;
+      opacity: 0.85;
       pointer-events: none;
     }
     .cell.move-valid {
@@ -319,14 +347,38 @@
       background: rgba(245, 185, 66, 0.18);
     }
 
+    /* Animations tactiques */
+    @keyframes idleFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .cell.active-unit .unit-icon {
+      animation: idleFloat 1.3s ease-in-out infinite;
+    }
+
+    @keyframes moveHop {
+      0% { transform: scale(0.75) translateY(-8px); }
+      60% { transform: scale(1.12) translateY(0px); }
+      100% { transform: scale(1) translateY(0px); }
+    }
+    .cell.moved-flash .unit-icon {
+      animation: moveHop 0.32s ease-out;
+    }
+
     @keyframes hitShake {
       0%, 100% { transform: translateX(0); }
-      25% { transform: translateX(-5px); background: rgba(239, 68, 68, 0.55); }
-      75% { transform: translateX(5px); background: rgba(239, 68, 68, 0.55); }
+      25% { transform: translateX(-6px); background: rgba(239, 68, 68, 0.55); }
+      75% { transform: translateX(6px); background: rgba(239, 68, 68, 0.55); }
     }
     .cell.hit-flash { animation: hitShake 0.35s ease; }
 
-    .unit-icon { font-size: 1.75rem; line-height: 1; z-index: 1; }
+    @keyframes healPulse {
+      0% { box-shadow: inset 0 0 0 3px #4ade80; background: rgba(74, 222, 128, 0.35); }
+      100% { box-shadow: none; background: inherit; }
+    }
+    .cell.heal-flash { animation: healPulse 0.45s ease-out; }
+
+    .unit-icon { font-size: 1.75rem; line-height: 1; z-index: 1; transition: transform 0.2s; }
     .unit-team {
       position: absolute;
       top: 4px;
@@ -359,7 +411,7 @@
     .hp-fill {
       height: 100%;
       background: var(--green);
-      transition: width 0.2s;
+      transition: width 0.25s ease;
     }
     .hp-text {
       font-size: 0.66rem;
@@ -371,8 +423,9 @@
 
     /* Chiffres flottants */
     @keyframes floatUp {
-      0% { opacity: 1; transform: translate(-50%, 0); }
-      100% { opacity: 0; transform: translate(-50%, -28px); }
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.95); }
+      30% { transform: translate(-50%, -10px) scale(1.1); }
+      100% { opacity: 0; transform: translate(-50%, -32px) scale(1); }
     }
     .floating-text {
       position: absolute;
@@ -533,18 +586,20 @@
       .unit-icon { font-size: 1.2rem; }
       .hp-bar { width: 32px; height: 4px; margin-top: 2px; }
       .hp-text, .unit-facing { display: none; }
+      body.relief-mode #board { transform: rotateX(16deg); }
     }
   </style>
 </head>
 <body>
 
-  <!-- EN-TÊTE AVEC VERSION EN HAUT & MENU OPTIONS -->
+  <!-- EN-TÊTE AVEC VERSION EN HAUT, SWITCHER VUE & MENU OPTIONS -->
   <header class="app-header">
     <div class="title-group">
       <h1>⚔️ Heroes Tactics</h1>
-      <span id="header-version" class="version-pill" title="Voir les versions et modifications">v1.2</span>
+      <span id="header-version" class="version-pill" title="Voir les versions et modifications">v1.3</span>
     </div>
     <div class="header-actions">
+      <button id="btn-toggle-view" class="secondary small" title="Basculer entre vue à plat et en relief">📐 Vue : À plat</button>
       <button id="btn-open-history" class="secondary small">🏆 Historique</button>
       <button id="btn-open-options" class="secondary small">⚙️ Options</button>
     </div>
@@ -568,17 +623,17 @@
     </div>
   </div>
 
-  <!-- 2. ÉCRAN DE COMPOSITION D'ARMÉE (BUDGET 100 PTS) -->
+  <!-- 2. ÉCRAN DE COMPOSITION D'ARMÉE (BUDGET 120 PTS) -->
   <div id="draft-screen" class="card">
     <div class="top-bar">
       <div>
         <span class="badge" id="draft-room-badge">Mode : Solo</span>
-        <span class="badge" id="draft-budget-badge" style="color: var(--gold);">Budget : 100 / 100 pts</span>
+        <span class="badge" id="draft-budget-badge" style="color: var(--gold);">Budget : 45 / 120 pts</span>
       </div>
       <button id="btn-back-lobby" class="secondary small">← Accueil</button>
     </div>
     <p style="color: var(--muted); font-size: 0.88rem;">
-      Compose ton escouade (maximum 5 unités, 100 points max).
+      Compose ton escouade avec + et − (maximum 5 unités, 120 points max).
     </p>
     <div id="draft-grid" class="draft-grid"></div>
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
@@ -649,6 +704,13 @@
       </div>
       <div class="option-row">
         <div>
+          <strong>📐 Relief du plateau</strong>
+          <div style="font-size: 0.82rem; color: var(--muted);">Basculer entre vue à plat et perspective en relief</div>
+        </div>
+        <button id="btn-modal-toggle-view" class="secondary small">À plat</button>
+      </div>
+      <div class="option-row">
+        <div>
           <strong>🔊 Effets sonores</strong>
           <div style="font-size: 0.82rem; color: var(--muted);">Sons de déplacement, attaque, soin et victoire</div>
         </div>
@@ -698,32 +760,31 @@
     // =========================================================================
     // 1. CONFIGURATION FIREBASE & VERSIONING
     // =========================================================================
-    const APP_VERSION = "v1.2";
+    const APP_VERSION = "v1.3";
 
     const CHANGELOG = [
       {
-        version: "v1.2 (Actuelle)",
+        version: "v1.3 (Actuelle)",
+        changes: [
+          "Correction de la sélection d'armée : budget porté à 120 pts et équipe de départ ajustée pour recruter librement.",
+          "Ajout du switcher « Vue : À plat / En relief » avec perspective et ombres.",
+          "Nouvelles animations tactiques : flottement de l'unité active, bond de déplacement, secousse d'impact et flash de soin."
+        ]
+      },
+      {
+        version: "v1.2",
         changes: [
           "Ajout du menu Options avec gestion des sons et sous-menu Versions & Modifications.",
           "Affichage permanent de la version en haut de l'écran.",
           "Historique persistant des parties terminées (vainqueur, perdant, pseudos, tours, dégâts et survivants).",
-          "Ajout du Mode Solo contre une IA tactique et du bouton Revanche.",
-          "Phase de composition d'armée (budget 100 pts) avec 3 nouvelles classes : Lancier, Assassin et Clerc.",
-          "Ligne de vue des tireurs bloquée par les rochers, cases Forêt (-30% dégâts à distance) et Cristal de mana (+15 PV & recharge de sort).",
-          "Orientation des unités en fin de tour (bonus d'attaque dans le dos +50%), barre d'initiative et aperçu 3×3 de la Boule de feu."
-        ]
-      },
-      {
-        version: "v1.1",
-        changes: [
-          "Ajustements d'équilibrage et corrections de base sur le multijoueur en ligne."
+          "Ajout du Mode Solo contre une IA tactique, du bouton Revanche et de la composition d'armée.",
+          "6 classes jouables (Chevalier, Lancier, Assassin, Archer, Clerc, Mage), cases spéciales et orientation."
         ]
       },
       {
         version: "v1.0",
         changes: [
           "Grille tactique 8×6 avec obstacles aléatoires et multijoueur en ligne par code à 4 lettres.",
-          "3 classes jouables : Chevalier (riposte), Archer (malus au contact) et Mage (Boule de feu 3×3).",
           "Système d'initiative par round et journal de combat en temps réel."
         ]
       }
@@ -749,12 +810,12 @@
     // =========================================================================
     const COLS = 8;
     const ROWS = 6;
-    const MAX_BUDGET = 100;
+    const MAX_BUDGET = 120;
     const MAX_UNITS = 5;
 
     const UNIT_TYPES = {
       warrior: {
-        name: "Chevalier", icon: "🛡️", cost: 30, maxHp: 110, atk: 30, move: 3, range: 1, init: 6,
+        name: "Chevalier", icon: "🛡️", cost: 25, maxHp: 110, atk: 30, move: 3, range: 1, init: 6,
         desc: "Solide au corps-à-corps. Riposte automatiquement quand on l'attaque au contact."
       },
       lancer: {
@@ -766,7 +827,7 @@
         desc: "Traverse les unités. Inflige +50 % de dégâts s'il attaque dans le dos."
       },
       archer: {
-        name: "Archer", icon: "🏹", cost: 25, maxHp: 65, atk: 26, move: 3, range: 6, init: 8,
+        name: "Archer", icon: "🏹", cost: 20, maxHp: 65, atk: 26, move: 3, range: 6, init: 8,
         desc: "Tir à distance (bloqué par les rochers). -50 % de dégâts si un ennemi est adjacent."
       },
       cleric: {
@@ -823,8 +884,9 @@
     }
 
     // =========================================================================
-    // 4. ÉTAT DU CLIENT & NAVIGATION ENTRE ÉCRANS
+    // 4. ÉTAT DU CLIENT & VUE (À PLAT / EN RELIEF)
     // =========================================================================
+    let reliefMode = localStorage.getItem("ht_relief") === "true";
     let myUid = null;
     let myPseudo = localStorage.getItem("ht_pseudo") || "";
     let isSoloMode = false;
@@ -837,11 +899,11 @@
     let hoveredCell = null;
     let unsubscribeRoom = null;
     let lastLoggedMatchId = null;
+    let lastAnimCell = null; // { x, y, type: "hit" | "heal" | "move", text, color }
 
-    // Draft local
-    let draftCounts = { warrior: 1, archer: 1, mage: 1, cleric: 0, lancer: 0, assassin: 0 };
+    // Équipe de départ équilibrée (45 pts / 120 pts) pour pouvoir ajouter des unités immédiatement
+    let draftCounts = { warrior: 1, archer: 1, mage: 0, cleric: 0, lancer: 0, assassin: 0 };
 
-    // Éléments DOM
     const lobbyEl = document.getElementById("lobby");
     const draftScreenEl = document.getElementById("draft-screen");
     const gameScreenEl = document.getElementById("game-screen");
@@ -860,6 +922,24 @@
     document.getElementById("header-version").textContent = APP_VERSION;
     inputPseudo.value = myPseudo;
 
+    function applyViewMode() {
+      document.body.classList.toggle("relief-mode", reliefMode);
+      const label = reliefMode ? "En relief" : "À plat";
+      document.getElementById("btn-toggle-view").textContent = `📐 Vue : ${label}`;
+      document.getElementById("btn-modal-toggle-view").textContent = label;
+      document.getElementById("btn-modal-toggle-view").className = reliefMode ? "success small" : "secondary small";
+    }
+    applyViewMode();
+
+    function toggleReliefView() {
+      reliefMode = !reliefMode;
+      localStorage.setItem("ht_relief", String(reliefMode));
+      applyViewMode();
+    }
+
+    document.getElementById("btn-toggle-view").addEventListener("click", toggleReliefView);
+    document.getElementById("btn-modal-toggle-view").addEventListener("click", toggleReliefView);
+
     function showScreen(screen) {
       lobbyEl.style.display = screen === "lobby" ? "block" : "none";
       draftScreenEl.style.display = screen === "draft" ? "block" : "none";
@@ -874,7 +954,6 @@
       return myPseudo;
     }
 
-    // Connexion anonyme Firebase + nettoyage salons > 24h
     signInAnonymously(auth)
       .then((cred) => {
         myUid = cred.user.uid;
@@ -1035,7 +1114,7 @@
     }
 
     // =========================================================================
-    // 6. CRÉATION DE SALON, SOLO IA & COMPOSITION D'ARMÉE (DRAFT)
+    // 6. CRÉATION DE SALON, SOLO IA & COMPOSITION D'ARMÉE (CORRIGÉE)
     // =========================================================================
     function generateCode() {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -1045,14 +1124,13 @@
     }
 
     function generateMapTerrain() {
-      const terrain = {}; // "x,y" -> "obstacle" | "forest" | "crystal"
+      const terrain = {};
       const candidates = [];
       for (let r = 0; r < ROWS; r++) {
         for (let c = 2; c <= 5; c++) candidates.push(`${c},${r}`);
       }
       candidates.sort(() => Math.random() - 0.5);
 
-      // 4 rochers, 4 forêts, 2 cristaux de mana
       candidates.slice(0, 4).forEach((k) => { terrain[k] = "obstacle"; });
       candidates.slice(4, 8).forEach((k) => { terrain[k] = "forest"; });
       candidates.slice(8, 10).forEach((k) => { terrain[k] = "crystal"; });
@@ -1099,7 +1177,8 @@
 
     function renderDraftScreen() {
       const { cost, count } = getDraftCost();
-      document.getElementById("draft-budget-badge").textContent = `Budget : ${cost} / ${MAX_BUDGET} pts (${count}/${MAX_UNITS} unités)`;
+      const remaining = MAX_BUDGET - cost;
+      document.getElementById("draft-budget-badge").textContent = `Budget : ${cost} / ${MAX_BUDGET} pts (${remaining} restants • ${count}/${MAX_UNITS} unités)`;
       const grid = document.getElementById("draft-grid");
       grid.innerHTML = "";
 
@@ -1120,28 +1199,40 @@
             <div class="unit-card-desc">${info.desc}</div>
           </div>
           <div class="draft-counter">
-            <button class="secondary small" data-action="dec" data-type="${type}" ${qty <= 0 ? "disabled" : ""}>−</button>
-            <strong>${qty}</strong>
-            <button class="small" data-action="inc" data-type="${type}" ${!canAdd ? "disabled" : ""}>+</button>
+            <button type="button" class="secondary small" data-action="dec" data-type="${type}" ${qty <= 0 ? "disabled" : ""}>−</button>
+            <strong data-qty="${type}">${qty}</strong>
+            <button type="button" class="small" data-action="inc" data-type="${type}" ${!canAdd ? "disabled" : ""}>+</button>
           </div>
         `;
         grid.appendChild(card);
       }
 
-      grid.querySelectorAll("button[data-action]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const t = btn.dataset.type;
-          if (btn.dataset.action === "inc") draftCounts[t]++;
-          else if (draftCounts[t] > 0) draftCounts[t]--;
-          renderDraftScreen();
-        });
-      });
-
       document.getElementById("btn-draft-ready").disabled = count === 0;
     }
 
+    // Délégation d'événement sur la grille de recrutement
+    document.getElementById("draft-grid").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn || btn.disabled) return;
+      const type = btn.dataset.type;
+      const { cost, count } = getDraftCost();
+
+      if (btn.dataset.action === "inc") {
+        if (cost + UNIT_TYPES[type].cost <= MAX_BUDGET && count < MAX_UNITS) {
+          draftCounts[type] = (draftCounts[type] || 0) + 1;
+          playTone("move");
+        }
+      } else if (btn.dataset.action === "dec") {
+        if ((draftCounts[type] || 0) > 0) {
+          draftCounts[type]--;
+          playTone("move");
+        }
+      }
+      renderDraftScreen();
+    });
+
     document.getElementById("btn-draft-default").addEventListener("click", () => {
-      draftCounts = { warrior: 1, archer: 1, mage: 1, cleric: 0, lancer: 0, assassin: 0 };
+      draftCounts = { warrior: 1, archer: 1, mage: 1, cleric: 0, lancer: 1, assassin: 0 }; // 100 pts, 4 unités
       renderDraftScreen();
     });
 
@@ -1156,6 +1247,7 @@
       isSoloMode = true;
       myTeam = 1;
       roomCode = "SOLO";
+      document.getElementById("btn-draft-ready").disabled = false;
       document.getElementById("draft-room-badge").textContent = "Mode : Solo vs IA";
       document.getElementById("draft-status").textContent = "";
       renderDraftScreen();
@@ -1189,6 +1281,7 @@
 
       await set(ref(db, `rooms/${roomCode}`), initialState);
       listenToRoom(roomCode);
+      document.getElementById("btn-draft-ready").disabled = false;
       document.getElementById("draft-room-badge").textContent = `Salon : ${roomCode} (Partage ce code)`;
       renderDraftScreen();
       showScreen("draft");
@@ -1231,6 +1324,7 @@
       }
 
       listenToRoom(code);
+      document.getElementById("btn-draft-ready").disabled = false;
       document.getElementById("draft-room-badge").textContent = `Salon : ${code}`;
       renderDraftScreen();
       showScreen("draft");
@@ -1270,7 +1364,6 @@
         return;
       }
 
-      // Mode en ligne
       document.getElementById("btn-draft-ready").disabled = true;
       document.getElementById("draft-status").textContent = "Armée validée ! En attente de l'adversaire...";
 
@@ -1308,7 +1401,10 @@
         if (gameState.status === "draft") {
           showScreen("draft");
           const readyFlag = myTeam === 1 ? gameState.p1Ready : gameState.p2Ready;
-          if (readyFlag) {
+          if (!readyFlag) {
+            document.getElementById("btn-draft-ready").disabled = false;
+            document.getElementById("draft-status").textContent = "";
+          } else {
             document.getElementById("draft-status").textContent = gameState.p2
               ? "En attente que l'adversaire valide son armée..."
               : `Partage le code ${code} à ton ami !`;
@@ -1333,7 +1429,7 @@
     }
 
     // =========================================================================
-    // 7. LOGIQUE TACTIQUE (INITIATIVE, LIGNE DE VUE, DÉPLACEMENT, COMBAT)
+    // 7. LOGIQUE TACTIQUE
     // =========================================================================
     function computeNextActiveUnit(unitsObj) {
       const alive = Object.values(unitsObj || {}).filter((u) => u.hp > 0);
@@ -1362,7 +1458,6 @@
       return Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2));
     }
 
-    // Ligne de vue (Bresenham) bloquée par les rochers pour les archers
     function hasLineOfSight(x1, y1, x2, y2) {
       let cx = x1, cy = y1;
       const dx = Math.abs(x2 - x1), dy = Math.abs(y2 - y1);
@@ -1399,7 +1494,6 @@
           if (getTerrainAt(nx, ny) === "obstacle") continue;
 
           const occupant = getUnitAt(nx, ny);
-          // L'Assassin peut traverser les unités sans s'arrêter dessus
           if (occupant && unit.type !== "assassin") continue;
 
           visited.add(key);
@@ -1445,7 +1539,6 @@
       return allies;
     }
 
-    // Détection attaque dans le dos selon l'orientation
     function isBackstab(attacker, defender) {
       const dx = attacker.x - defender.x;
       const dy = attacker.y - defender.y;
@@ -1459,16 +1552,8 @@
     // =========================================================================
     // 8. ACTIONS JOUEUR, SYNCHRONISATION & IA SOLO
     // =========================================================================
-    function showFloatingEffect(x, y, text, color) {
-      const idx = y * COLS + x;
-      const cell = boardEl.children[idx];
-      if (!cell) return;
-      cell.classList.add("hit-flash");
-      const badge = document.createElement("div");
-      badge.className = "floating-text";
-      badge.style.color = color;
-      badge.textContent = text;
-      cell.appendChild(badge);
+    function queueCellAnimation(x, y, type, text = "", color = "#fff") {
+      lastAnimCell = { x, y, type, text, color, id: Date.now() + Math.random() };
     }
 
     async function syncState(updates) {
@@ -1495,7 +1580,6 @@
 
       if (pendingFacing) return;
 
-      // 1. Sort Boule de feu (Mage)
       if (spellMode && activeUnit.type === "mage" && !activeUnit.spellUsed) {
         if (distance(activeUnit.x, activeUnit.y, x, y) <= 5) {
           await castFireball(activeUnit, x, y);
@@ -1503,21 +1587,18 @@
         return;
       }
 
-      // 2. Soin du Clerc sur un allié blessé
       const healable = getHealableUnits(activeUnit);
       if (healable.has(`${x},${y}`) && clickedUnit) {
         await performHeal(activeUnit, clickedUnit);
         return;
       }
 
-      // 3. Attaque d'un ennemi
       const attackable = getAttackableUnits(activeUnit);
       if (attackable.has(`${x},${y}`) && clickedUnit) {
         await performAttack(activeUnit, clickedUnit);
         return;
       }
 
-      // 4. Déplacement sur une case accessible
       const reachable = getReachableCells(activeUnit);
       if (reachable.has(`${x},${y}`)) {
         const updatedUnits = structuredClone(gameState.units);
@@ -1527,12 +1608,14 @@
         u.facing = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? "E" : "W") : (dy >= 0 ? "S" : "N");
         hasMovedThisTurn = true;
         playTone("move");
+        queueCellAnimation(x, y, "move");
 
         let extraMsg = "";
         if (getTerrainAt(x, y) === "crystal") {
           u.hp = Math.min(u.maxHp, u.hp + 15);
           u.spellUsed = false;
           extraMsg = " ✨ Cristal absorbé (+15 PV & sort rechargé) !";
+          queueCellAnimation(x, y, "heal", "+15 ✨", "#c084fc");
           playTone("heal");
         }
 
@@ -1551,7 +1634,7 @@
       const healed = Math.min(tObj.maxHp - tObj.hp, 25);
       tObj.hp += healed;
       playTone("heal");
-      showFloatingEffect(target.x, target.y, `+${healed}`, "#4ade80");
+      queueCellAnimation(target.x, target.y, "heal", `+${healed}`, "#4ade80");
 
       const logs = [`✝️ ${UNIT_TYPES[healer.type].name} soigne ${UNIT_TYPES[target.type].name} (+${healed} PV).`];
       await startEndOfTurnFacing(updatedUnits, healer.id, logs);
@@ -1565,24 +1648,20 @@
       const atkStats = UNIT_TYPES[atkObj.type];
       const dist = distance(atkObj.x, atkObj.y, defObj.x, defObj.y);
 
-      // Oriente l'attaquant vers sa cible
       const dx = defObj.x - atkObj.x, dy = defObj.y - atkObj.y;
       atkObj.facing = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? "E" : "W") : (dy >= 0 ? "S" : "N");
 
       let dmg = Math.round(atkStats.atk * (0.9 + Math.random() * 0.2));
       const notes = [];
 
-      // Bonus attaque dans le dos
       if (isBackstab(atkObj, defObj)) {
         dmg = Math.round(dmg * (atkObj.type === "assassin" ? 1.5 : 1.25));
         notes.push("dans le dos !");
       }
-      // Malus archer au corps-à-corps
       if (atkObj.type === "archer" && hasAdjacentEnemy(atkObj)) {
         dmg = Math.round(dmg * 0.5);
         notes.push("bloqué au contact -50%");
       }
-      // Abri forêt contre tir à distance
       if (dist > 1 && getTerrainAt(defObj.x, defObj.y) === "forest") {
         dmg = Math.round(dmg * 0.7);
         notes.push("abri forêt -30%");
@@ -1590,7 +1669,7 @@
 
       defObj.hp = Math.max(0, defObj.hp - dmg);
       playTone("hit");
-      showFloatingEffect(defObj.x, defObj.y, `-${dmg}`, "#f87171");
+      queueCellAnimation(defObj.x, defObj.y, "hit", `-${dmg}`, "#f87171");
 
       const stats = structuredClone(gameState.stats || { t1Dmg: 0, t2Dmg: 0 });
       stats[`t${atkObj.team}Dmg`] += dmg;
@@ -1598,7 +1677,6 @@
       const noteStr = notes.length ? ` (${notes.join(", ")})` : "";
       const logs = [`⚔️ ${atkStats.name} inflige ${dmg} dégâts à ${UNIT_TYPES[defObj.type].name}${noteStr}.`];
 
-      // Riposte au corps-à-corps (sauf si attaquant est Lancier)
       if (dist === 1 && defObj.hp > 0 && UNIT_TYPES[defObj.type].range === 1 && atkObj.type !== "lancer") {
         const riposte = Math.round(UNIT_TYPES[defObj.type].atk * 0.6);
         atkObj.hp = Math.max(0, atkObj.hp - riposte);
@@ -1627,12 +1705,11 @@
       });
 
       playTone("hit");
-      showFloatingEffect(targetX, targetY, "🔥 -28", "#fb923c");
+      queueCellAnimation(targetX, targetY, "hit", "🔥 -28", "#fb923c");
       const logs = [`🔥 Boule de feu ! ${hitCount} unité(s) touchée(s) pour 28 dégâts.`];
       await startEndOfTurnFacing(updatedUnits, mageObj.id, logs, stats);
     }
 
-    // Demande l'orientation finale au joueur (ou passe directement pour l'IA)
     async function startEndOfTurnFacing(updatedUnits, unitId, logs, stats = gameState.stats) {
       const unit = updatedUnits[unitId];
       if (!unit || unit.hp <= 0 || unit.team !== myTeam || (isSoloMode && unit.team === 2)) {
@@ -1641,7 +1718,6 @@
         return;
       }
 
-      // Pour le joueur humain : propose le choix d'orientation en fin de tour
       gameState.units = updatedUnits;
       gameState.stats = stats;
       gameState.logs = [...logs, ...(gameState.logs || [])].slice(0, 15);
@@ -1732,7 +1808,6 @@
         const aiUnit = gameState.units[gameState.activeUnitId];
         if (!aiUnit || aiUnit.team !== 2) return;
 
-        // 1. Se déplace vers l'ennemi le plus proche si pas encore à portée
         let targets = getAttackableUnits(aiUnit);
         if (targets.size === 0) {
           const reachable = Array.from(getReachableCells(aiUnit)).map((k) => {
@@ -1754,12 +1829,12 @@
             const updatedUnits = structuredClone(gameState.units);
             updatedUnits[aiUnit.id].x = bestCell.x;
             updatedUnits[aiUnit.id].y = bestCell.y;
+            queueCellAnimation(bestCell.x, bestCell.y, "move");
             hasMovedThisTurn = true;
             gameState.units = updatedUnits;
           }
         }
 
-        // 2. Attaque si une cible est à portée
         const currentAi = gameState.units[aiUnit.id];
         targets = getAttackableUnits(currentAi);
         if (targets.size > 0) {
@@ -1772,7 +1847,6 @@
           }
         }
 
-        // 3. Sinon passe son tour
         const updatedUnits = structuredClone(gameState.units);
         updatedUnits[aiUnit.id].acted = true;
         await finalizeTurn(updatedUnits, [`🤖 ${UNIT_TYPES[aiUnit.type].name} (IA) se met en garde.`]);
@@ -1849,7 +1923,6 @@
       const activeUnit = gameState.activeUnitId ? gameState.units[gameState.activeUnitId] : null;
       const isMyTurn = gameState.status === "playing" && activeUnit && activeUnit.team === myTeam;
 
-      // Bandeau de tour
       if (gameState.status === "finished") {
         const won = gameState.winner === myTeam;
         turnBannerEl.textContent = won ? "🏆 Victoire !" : "💀 Défaite...";
@@ -1865,7 +1938,6 @@
         turnBannerEl.className = "turn-banner turn-enemy";
       }
 
-      // Boutons & Orientation
       facingPickerEl.style.display = isMyTurn && pendingFacing ? "flex" : "none";
       btnWait.style.display = gameState.status === "playing" ? "inline-block" : "none";
       btnWait.disabled = !isMyTurn;
@@ -1883,7 +1955,6 @@
       if (activeUnit) showUnitDetails(activeUnit);
       renderInitBar();
 
-      // Cases surlignées
       const reachable = isMyTurn && !spellMode ? getReachableCells(activeUnit) : new Set();
       const attackable = isMyTurn && !spellMode ? getAttackableUnits(activeUnit) : new Set();
       const healable = isMyTurn && !spellMode ? getHealableUnits(activeUnit) : new Set();
@@ -1936,6 +2007,19 @@
               `;
             }
 
+            if (lastAnimCell && lastAnimCell.x === x && lastAnimCell.y === y) {
+              if (lastAnimCell.type === "hit") cell.classList.add("hit-flash");
+              if (lastAnimCell.type === "heal") cell.classList.add("heal-flash");
+              if (lastAnimCell.type === "move") cell.classList.add("moved-flash");
+              if (lastAnimCell.text) {
+                const badge = document.createElement("div");
+                badge.className = "floating-text";
+                badge.style.color = lastAnimCell.color;
+                badge.textContent = lastAnimCell.text;
+                cell.appendChild(badge);
+              }
+            }
+
             cell.addEventListener("mouseenter", () => {
               if (unit) showUnitDetails(unit);
               if (spellMode) {
@@ -1949,6 +2033,7 @@
         }
       }
 
+      lastAnimCell = null;
       logEl.innerHTML = (gameState.logs || []).map((msg) => `<div>${msg}</div>`).join("");
     }
   </script>
